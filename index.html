@@ -62,28 +62,66 @@ input{font:16px Inter,sans-serif;min-height:40px;border-radius:8px;border:2px so
 @media(prefers-reduced-motion:no-preference){.sq{transition:background-color .15s}}
 </style>
 <style>
-.code{font:700 34px/1 Rubik,sans-serif;letter-spacing:4px;color:var(--acc)}
 .box{display:grid;gap:10px}
 .hide{display:none!important}
-#codeIn{text-transform:uppercase;letter-spacing:3px;font-weight:600}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.card{display:flex;align-items:center;gap:12px;padding:8px 4px;position:relative}
+.av{flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;background:var(--acc);display:flex;align-items:center;justify-content:center;font:700 22px Rubik,sans-serif;color:#fff;border:3px solid transparent;transition:border-color .2s}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.card.turn .av{border-color:#f5d24a;box-shadow:0 0 0 4px #f5d24a44}
+.who{flex:1;display:grid;gap:2px}
+.who b{font:600 17px/1.25 Inter,sans-serif;overflow-wrap:anywhere}
+.cap{font-size:20px;letter-spacing:-2px;color:var(--mute);min-height:24px;line-height:1.2}
+.cap i{font-style:normal;letter-spacing:0;font-size:13px;margin-left:6px}
+.edit{min-height:44px;width:44px;font-size:20px;padding:0;flex:none}
+.bubble{position:absolute;left:66px;top:-14px;background:#fff;color:#1b1410;border-radius:14px;padding:6px 12px;font:600 18px Inter,sans-serif;box-shadow:0 6px 18px #0005;z-index:9;pointer-events:none;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.bubble{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.6);opacity:0}}}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;text-align:center}
+.score .n{font:700 40px/1 Rubik,sans-serif}
+.score .nm{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score .sep{font:700 28px Rubik,sans-serif;color:var(--mute)}
+#draws{text-align:center;font-size:13px;color:var(--mute)}
+.reacts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.reacts button{font-size:22px;padding:0}
+.reacts button.txt{grid-column:span 2;font-size:14px}
+.prof{display:grid;gap:12px;text-align:left}
+.prof .av{width:96px;height:96px;font-size:40px;margin:0 auto}
+.filebtn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:30}
+#sound{min-height:36px;font-size:14px;padding:0 10px;white-space:nowrap;flex:none}
 </style>
 </head>
 <body>
+<canvas id="fx"></canvas>
 <main>
   <header>
     <h1>Шахматы</h1>
-    <div id="net">Не подключено</div>
+    <div class="row" style="flex:0 1 auto;align-items:center;gap:12px"><span id="net">Не подключено</span><button id="sound" aria-label="Звук">🔊 Звук</button></div>
   </header>
   <section>
     <div class="wrap">
-      <div class="caps" id="capTop"></div>
+      <div class="card" id="cardTop"></div>
       <div class="frame"><div id="board" role="grid" aria-label="Шахматная доска"></div></div>
-      <div class="caps" id="capBot"></div>
+      <div class="card" id="cardBot"></div>
     </div>
   </section>
   <aside>
     <div id="status">Ход белых</div>
+
+    <div id="scoreBox" class="box hide">
+      <div class="score">
+        <div><div class="n" id="sMe">0</div><div class="nm" id="sMeN">Вы</div></div>
+        <div class="sep">:</div>
+        <div><div class="n" id="sOp">0</div><div class="nm" id="sOpN">Соперник</div></div>
+      </div>
+      <div id="draws"></div>
+    </div>
+
+    <div id="reactBox" class="box hide">
+      <div class="lbl">Реакция сопернику</div>
+      <div class="reacts" id="reacts"></div>
+    </div>
 
     <div id="lobby" class="box">
       <div class="lbl">Новая игра по сети — я играю за</div>
@@ -97,7 +135,6 @@ input{font:16px Inter,sans-serif;min-height:40px;border-radius:8px;border:2px so
     <div id="room" class="box hide">
       <div class="lbl">Отправьте эту ссылку сопернику — по ней он попадёт в вашу игру</div>
       <button id="copyLink" class="hot">Скопировать ссылку</button>
-      <div class="note" id="youAre"></div>
     </div>
 
     <div>
@@ -112,7 +149,7 @@ input{font:16px Inter,sans-serif;min-height:40px;border-radius:8px;border:2px so
       <button id="new">Новая партия</button>
       <button id="leave" class="hide">Выйти из игры</button>
     </div>
-    <p class="note">Без регистрации. Один нажимает «Создать игру» и отправляет ссылку, второй просто открывает её. Пока никто не подключён, можно играть вдвоём на одном устройстве.</p>
+    <p class="note">Без регистрации. Один нажимает «Создать игру» и отправляет ссылку, второй просто открывает её. Ваше фото хранится только на вашем устройстве и передаётся лишь сопернику во время игры.</p>
   </aside>
 </main>
 <div id="modal"><div id="mbox"></div></div>
@@ -233,21 +270,92 @@ function san(p,m,all){
 
 
 /* ---------- state ---------- */
-const fresh=()=>({fen:START,hist:[],sans:[],last:null,ver:0});
+const fresh=(hs='w',sc={h:0,g:0,d:0})=>({fen:START,hist:[],sans:[],last:null,ver:0,hs,sc:{...sc},res:null});
 let G=fresh();
 let pos=parse(G.fen),moves=legal(pos);
-let sel=-1,flipped=false;
-// session: {role:'host'|'guest', code, side:'w'|'b'}
+let sel=-1,flipped=false,shownSide=null;
+// S: {role:'host'|'guest', code}
 let S=null,peer=null,conn=null,retry=0,retryTimer=null,pickSide='w';
 const PFX='kidchess-v1-';
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const other=c=>c==='w'?'b':'w';
+const cleanProf=p=>({name:String(p&&p.name||'').trim().slice(0,24),photo:(p&&typeof p.photo==='string'&&p.photo.startsWith('data:image/jpeg;base64,')&&p.photo.length<200000)?p.photo:''});
+let me=cleanProf(store.get('kc-me')),opp=cleanProf(store.get('kc-opp'));
+let sound=store.get('kc-snd')!==false;
 
-function setGame(g){G=g;pos=parse(G.fen);moves=legal(pos);sel=-1;store.set('kc-game',G);render()}
-const mySide=()=>S?S.side:'x';
+const myRole=()=>S?(S.role==='host'?'h':'g'):null;
+const mySide=()=>S?(S.role==='host'?G.hs:other(G.hs)):'x';
 const myTurn=()=>mySide()==='x'||mySide()===pos.t;
 const online=()=>!!(conn&&conn.open);
+const nameOfColor=c=>{if(!S)return c==='w'?'Белые':'Чёрные';return c===mySide()?(me.name||'Вы'):(opp.name||'Соперник')};
+
+function setGame(g){
+  G=g;pos=parse(G.fen);moves=legal(pos);sel=-1;store.set('kc-game',G);
+  const s=mySide();if(s!==shownSide){shownSide=s;if(s!=='x')flipped=s==='b'}
+  render();
+}
+
+/* ---------- sound & confetti ---------- */
+let ac=null;
+addEventListener('pointerdown',()=>{if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}else if(ac.state==='suspended')ac.resume().catch(()=>{})},true);
+function tone(f,d,type='sine',v=.18,w=0){
+  if(!sound||!ac)return;
+  try{const t=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();
+    o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}
+}
+function moveSound(s){
+  if(!s)return;
+  if(s.includes('#')){[523,659,784,1047].forEach((f,i)=>tone(f,.35,'triangle',.2,i*.13));return}
+  if(s.includes('+')){tone(880,.12,'square',.08);tone(660,.18,'square',.08,.12);return}
+  if(s.includes('x')){tone(220,.12,'square',.12);tone(160,.1,'triangle',.18,.03);return}
+  tone(420,.07,'triangle',.25);
+}
+const fx=$('fx'),fxc=fx.getContext('2d');
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  fx.width=innerWidth;fx.height=innerHeight;
+  const cols=['#ff6b4a','#f5d24a','#4ad6ff','#8bff6b','#ff4ad6','#fff'];
+  const ps=Array.from({length:160},()=>({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight/3,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,r:Math.random()*6+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6}));
+  let n=0;
+  const step=()=>{fxc.clearRect(0,0,fx.width,fx.height);
+    for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.vx*=.99;p.a+=.2;
+      fxc.save();fxc.translate(p.x,p.y);fxc.rotate(p.a);fxc.fillStyle=p.c;fxc.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);fxc.restore()}
+    if(++n<150)requestAnimationFrame(step);else fxc.clearRect(0,0,fx.width,fx.height)};
+  step();
+}
+function celebrate(){
+  if(!G.res||G.res==='d')return;
+  if(!S||G.res===myRole())confetti();
+}
 
 /* ---------- render ---------- */
+function avatar(el,p,fallback){
+  el.textContent='';
+  if(p.photo){const i=new Image();i.alt='';i.src=p.photo;el.appendChild(i)}
+  else el.textContent=(p.name||fallback).trim().charAt(0).toUpperCase()||'?';
+}
+function drawCard(el,color,isMe){
+  const p=!S?{name:'',photo:''}:isMe?me:opp;
+  el.textContent='';
+  el.classList.toggle('turn',moves.length>0&&pos.t===color);
+  const av=document.createElement('div');av.className='av';
+  if(!S){av.style.background=color==='w'?'#fffaf0':'#1b1410';av.style.color=color==='w'?'#1b1410':'#fffaf0';av.textContent=color==='w'?'♔':'♚'}
+  else avatar(av,p,isMe?'Я':'?');
+  const who=document.createElement('div');who.className='who';
+  const b=document.createElement('b');b.textContent=nameOfColor(color)+(S?(color==='w'?' · белые':' · чёрные'):'');
+  const cap=document.createElement('div');cap.className='cap';
+  // pieces this player has taken = pieces of the other color missing
+  const full={Q:1,R:2,B:2,N:2,P:8},val={P:1,N:3,B:3,R:5,Q:9},oc=other(color);
+  let s='',mine=0,theirs=0;
+  for(const k of'QRBNP'){const lost=Math.max(0,full[k]-pos.b.filter(x=>x===oc+k).length);s+=(GLYPH[k]+VS).repeat(lost);mine+=lost*val[k];
+    theirs+=Math.max(0,full[k]-pos.b.filter(x=>x===color+k).length)*val[k]}
+  cap.textContent=s;
+  if(mine>theirs){const i=document.createElement('i');i.textContent='+'+(mine-theirs);cap.appendChild(i)}
+  who.append(b,cap);
+  el.append(av,who);
+  if(isMe&&S){const e=document.createElement('button');e.className='edit';e.textContent='✎';e.setAttribute('aria-label','Изменить фото и имя');e.title='Фото и имя';e.onclick=profileBox;el.appendChild(e)}
+}
 function render(){
   const bd=$('board');const chk=inCheck(pos)?kingSq(pos.b,pos.t):-1;
   const targets=sel>=0?moves.filter(m=>m.f===sel):[];
@@ -268,62 +376,118 @@ function render(){
   }
   bd.innerHTML=h;
 
-  const full={P:8,N:2,B:2,R:2,Q:1},val={P:1,N:3,B:3,R:5,Q:9};
-  const cap=col=>{let s='',sc=0;for(const k of'QRBNP'){const n=full[k]-pos.b.filter(x=>x===col+k).length;
-    for(let i=0;i<Math.max(0,n);i++){s+=GLYPH[k]+VS;sc+=val[k]}}return{s,sc}};
-  const lostW=cap('w'),lostB=cap('b');
-  const line=(lost,other)=>{const d=other.sc-lost.sc;return `<span>${lost.s}</span><span>${d>0?'+'+d:''}</span>`};
-  $('capTop').innerHTML=flipped?line(lostB,lostW):line(lostW,lostB);
-  $('capBot').innerHTML=flipped?line(lostW,lostB):line(lostB,lostW);
+  const botColor=flipped?'b':'w';
+  drawCard($('cardBot'),botColor,S?botColor===mySide():false);
+  drawCard($('cardTop'),other(botColor),S?other(botColor)===mySide():false);
 
   let st,sub='';
   if(!moves.length){
-    if(inCheck(pos)){const win=pos.t==='w'?'b':'w';st='Мат!';sub=mySide()==='x'?`Победили ${win==='w'?'белые':'чёрные'}`:(win===mySide()?'Вы победили! 🎉':'Победил соперник')}
+    if(inCheck(pos)){const win=other(pos.t);st='Мат!';
+      sub=!S?`Победили ${win==='w'?'белые':'чёрные'}`:win===mySide()?'Вы победили! Поздравляем!':`Победил(а) ${nameOfColor(win)}`}
     else{st='Пат — ничья';sub='Ходить некуда, но шаха нет'}
   }else if(insufficient(pos.b)){st='Ничья';sub='Недостаточно фигур, чтобы поставить мат'}
   else{
     st=(pos.t==='w'?'Ход белых':'Ход чёрных')+(inCheck(pos)?' — шах!':'');
-    sub=mySide()==='x'?'Игра на одном устройстве':myTurn()?'Ваш ход':'Ждём ход соперника';
+    sub=!S?'Игра на одном устройстве':myTurn()?'Ваш ход':'Ходит '+nameOfColor(pos.t);
   }
   $('status').innerHTML=`${esc(st)}<small>${esc(sub)}</small>`;
+
+  $('scoreBox').classList.toggle('hide',!S);
+  if(S){const r=myRole(),o=r==='h'?'g':'h';
+    $('sMe').textContent=G.sc[r]|0;$('sOp').textContent=G.sc[o]|0;
+    $('sMeN').textContent=me.name||'Вы';$('sOpN').textContent=opp.name||'Соперник';
+    $('draws').textContent=G.sc.d?'Ничьих: '+G.sc.d:''}
+  $('reactBox').classList.toggle('hide',!online());
 
   if(!G.sans.length)$('moves').innerHTML='<span class="empty" style="grid-column:1/-1">Партия ещё не началась</span>';
   else{let m='';for(let i=0;i<G.sans.length;i+=2){
       m+=`<span class="n">${i/2+1}.</span><span class="${i===G.sans.length-1?'cur':''}">${esc(G.sans[i])}</span><span class="${i+1===G.sans.length-1?'cur':''}">${esc(G.sans[i+1]||'')}</span>`}
     $('moves').innerHTML=m;$('moves').scrollTop=1e6}
   $('undo').disabled=!G.hist.length;
+  $('sound').textContent=sound?'🔊 Звук':'🔇 Без звука';
 }
 function renderRoom(){
   $('lobby').classList.toggle('hide',!!S);
   $('room').classList.toggle('hide',!S);
   $('leave').classList.toggle('hide',!S);
-  if(!S){net('Не подключено — игра на одном устройстве');return}
-  $('youAre').textContent='Вы играете за '+(S.side==='w'?'белых':'чёрных')+'.';
+  if(!S)net('Не подключено — игра на одном устройстве');
+  render();
 }
 function net(t){$('net').innerHTML=t}
 
+/* ---------- reactions ---------- */
+const REACTS=['👍','😮','😂','🔥','🤔','😱','Хороший ход!','Ой-ой!'];
+$('reacts').innerHTML=REACTS.map((r,i)=>`<button data-i="${i}" class="${r.length>2?'txt':''}">${r}</button>`).join('');
+let lastReact=0;
+function bubble(cardId,text){
+  const c=$(cardId);c.querySelector('.bubble')?.remove();
+  const b=document.createElement('div');b.className='bubble';b.textContent=text;c.appendChild(b);
+  setTimeout(()=>b.remove(),2600);
+}
+const myCardId=()=>(flipped?'b':'w')===mySide()?'cardBot':'cardTop';
+const oppCardId=()=>myCardId()==='cardBot'?'cardTop':'cardBot';
+$('reacts').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!online())return;
+  if(Date.now()-lastReact<700)return;lastReact=Date.now();
+  const i=+b.dataset.i;conn.send({t:'react',i});bubble(myCardId(),REACTS[i]);tone(990,.07,'sine',.12);
+});
+
+/* ---------- profile ---------- */
+function shrink(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{const s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=160;
+      c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,160,160);
+      URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej()};img.src=url;
+  });
+}
+function profileBox(){
+  let draft={...me};
+  $('mbox').innerHTML=`<div class="prof"><h2 style="text-align:center">Ваше фото и имя</h2><div class="av" id="pav"></div>
+    <label class="filebtn"><button tabindex="-1">Выбрать фото</button><input type="file" accept="image/*" id="pfile" aria-label="Выбрать фото"></label>
+    <input id="pname" maxlength="24" placeholder="Как вас зовут? Например: Папа" aria-label="Имя">
+    <div class="row"><button id="psave" class="hot">Сохранить</button><button id="pcancel">Отмена</button></div>
+    <p class="note" style="margin:0">Фото остаётся на этом устройстве и видно только сопернику в игре.</p></div>`;
+  $('pname').value=draft.name;avatar($('pav'),draft,'?');
+  $('modal').classList.add('show');
+  $('pfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    try{draft.photo=await shrink(f);avatar($('pav'),draft,'?')}catch(_){draft.photo=''}};
+  $('pname').oninput=e=>{draft.name=e.target.value;if(!draft.photo)avatar($('pav'),draft,'?')};
+  $('mbox').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='psave'){me=cleanProf(draft);store.set('kc-me',me);if(online())conn.send({t:'prof',...me});$('modal').classList.remove('show');render()}
+    else if(b.id==='pcancel')$('modal').classList.remove('show')};
+  setTimeout(()=>$('pname').focus(),50);
+}
+
 /* ---------- network ---------- */
-function send(){if(online())conn.send({t:'state',g:G,guestSide:S&&S.role==='host'?(S.side==='w'?'b':'w'):undefined})}
+function send(){if(online())conn.send({t:'state',g:G})}
 function valid(d){
   if(!d||typeof d.fen!=='string'||!Array.isArray(d.hist)||!Array.isArray(d.sans))return null;
   try{const p=parse(d.fen);if(p.b.length!==64||kingSq(p.b,'w')<0||kingSq(p.b,'b')<0)return null}catch(e){return null}
-  return{fen:d.fen,hist:d.hist.map(String),sans:d.sans.map(String),last:Array.isArray(d.last)?d.last.map(Number):null,ver:+d.ver||0};
+  const sc=d.sc||{};
+  return{fen:d.fen,hist:d.hist.map(String),sans:d.sans.map(String),last:Array.isArray(d.last)?d.last.map(Number):null,ver:+d.ver||0,
+    hs:d.hs==='b'?'b':'w',sc:{h:+sc.h||0,g:+sc.g||0,d:+sc.d||0},res:['h','g','d'].includes(d.res)?d.res:null};
 }
 function attach(c){
   conn=c;
-  c.on('open',()=>{retry=0;net('<b>●</b> Соперник подключён');if(S.role==='host')send();else c.send({t:'hi'})});
+  c.on('open',()=>{retry=0;net('<b>●</b> Соперник подключён');c.send({t:'prof',...me});if(S.role==='host')send();else c.send({t:'hi'});render()});
   c.on('data',d=>{
     if(!d||typeof d!=='object')return;
     if(d.t==='busy'){net('В этой игре уже двое игроков.');return}
     if(d.t==='hi'&&S.role==='host'){send();return}
+    if(d.t==='prof'){opp=cleanProf(d);store.set('kc-opp',opp);render();return}
+    if(d.t==='react'){const r=REACTS[d.i|0];if(r){bubble(oppCardId(),r);tone(990,.07,'sine',.12)}return}
     if(d.t==='state'){
-      const g=valid(d.g);if(!g)return;
-      if(S.role==='guest'&&(d.guestSide==='w'||d.guestSide==='b')&&d.guestSide!==S.side){
-        S.side=d.guestSide;store.set('kc-sess',S);flipped=S.side==='b';renderRoom()}
-      if(g.ver!==G.ver||g.fen!==G.fen)setGame(g);
+      const g=valid(d.g);if(!g||JSON.stringify(g)===JSON.stringify(G))return;
+      const moved=g.sans.length===G.sans.length+1&&g.hist[g.hist.length-1]===G.fen;
+      const wasRes=G.res;
+      setGame(g);
+      if(moved)moveSound(g.sans[g.sans.length-1]);
+      if(g.res&&!wasRes)celebrate();
     }
   });
-  c.on('close',()=>{if(conn!==c)return;conn=null;
+  c.on('close',()=>{if(conn!==c)return;conn=null;render();
     if(!S)return;
     if(S.role==='host')net('Соперник отключился — ждём, когда вернётся');
     else{net('Связь потеряна — переподключаюсь…');reconnect()}});
@@ -339,15 +503,15 @@ function host(){
   peer=startPeer(PFX+S.code);if(!peer)return;
   const p=peer;
   net('Создаю игру…');
-  p.on('open',()=>net('Ждём соперника — отправьте ему ссылку'));
+  p.on('open',()=>{if(!online())net('Ждём соперника — отправьте ему ссылку')});
   p.on('connection',c=>{
     if(online()&&conn!==c){c.on('open',()=>{c.send({t:'busy'});setTimeout(()=>c.close(),800)});return}
     attach(c);
   });
   p.on('error',e=>{
-    if(e.type==='unavailable-id'){ // old tab still holds the code; retry
-      if(retry++<10){net('Код ещё занят прошлой вкладкой — повторяю…');p.destroy();setTimeout(()=>{if(S&&S.role==='host')host()},3000)}
-      else net('Код занят. Закройте другие вкладки с игрой или создайте новую игру.');
+    if(e.type==='unavailable-id'){
+      if(retry++<10){net('Восстанавливаю игру…');p.destroy();setTimeout(()=>{if(S&&S.role==='host')host()},3000)}
+      else net('Игра открыта в другой вкладке. Закройте её или создайте новую игру.');
     }else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error')net('Нет связи с сервером — проверьте интернет.');
   });
 }
@@ -359,48 +523,50 @@ function join(){
   p.on('open',connectTo);
   p.on('error',e=>{
     if(e.type==='peer-unavailable'){
-      if(retry<1){net('Игра не найдена. Попросите создателя игры открыть страницу или прислать новую ссылку.');}
+      net('Ждём соперника: у создателя игры страница должна быть открыта…');
       reconnect();
     }else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error')net('Нет связи с сервером — проверьте интернет.');
   });
 }
-function connectTo(){
-  if(!S||S.role!=='guest')return;
-  attach(peer.connect(PFX+S.code,{reliable:true}));
-}
+function connectTo(){if(S&&S.role==='guest')attach(peer.connect(PFX+S.code,{reliable:true}))}
 function reconnect(){
   clearTimeout(retryTimer);
   if(!S||S.role!=='guest')return;
-  if(retry++>40){net('Не удаётся подключиться. Попросите прислать ссылку ещё раз.');return}
+  if(retry++>60){net('Не удаётся подключиться. Попросите прислать ссылку ещё раз.');return}
   retryTimer=setTimeout(()=>{if(S&&S.role==='guest'&&!online())join()},4000);
 }
 function leave(){
   clearTimeout(retryTimer);
   try{conn&&conn.close()}catch(e){}
   try{peer&&peer.destroy()}catch(e){}
-  conn=null;peer=null;S=null;retry=0;
+  conn=null;peer=null;S=null;retry=0;shownSide=null;
   store.set('kc-sess',null);
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-  renderRoom();render();
+  setGame({...G});renderRoom();
 }
 function begin(sess,initial){
   clearTimeout(retryTimer);
   try{peer&&peer.destroy()}catch(e){}
-  S=sess;retry=0;store.set('kc-sess',S);
-  flipped=S.side==='b';
-  if(initial)setGame(initial);
-  renderRoom();render();
+  S=sess;retry=0;shownSide=null;store.set('kc-sess',S);
+  setGame(initial||G);
+  renderRoom();
   S.role==='host'?host():join();
+  if(!me.name)setTimeout(profileBox,300);
 }
 const ALPH='abcdefghjkmnpqrstuvwxyz23456789';
-const newCode=()=>Array.from({length:5},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
-const cleanCode=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,6);
+const newCode=()=>Array.from({length:6},()=>ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
+const cleanCode=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
 
 /* ---------- actions ---------- */
 function commit(next){setGame(next);send()}
 function play(m){
   const s=san(pos,m,moves);const n=make(pos,m);
-  commit({fen:toFen(n),hist:G.hist.concat(G.fen),sans:G.sans.concat(s),last:[m.f,m.t],ver:(G.ver|0)+1});
+  const next={...G,fen:toFen(n),hist:G.hist.concat(G.fen),sans:G.sans.concat(s),last:[m.f,m.t],ver:(G.ver|0)+1,sc:{...G.sc},res:null};
+  const nm=legal(n);
+  if(!nm.length&&inCheck(n))next.res=pos.t===G.hs?'h':'g';
+  else if(!nm.length||insufficient(n.b))next.res='d';
+  if(next.res)next.sc[next.res]++;
+  commit(next);moveSound(s);celebrate();
 }
 function promoAsk(list){
   const col=pos.t;
@@ -411,10 +577,10 @@ function promoAsk(list){
     if(b.dataset.k){const m=list.find(x=>x.promo===b.dataset.k);if(m)play(m)}
     sel=-1;render()};
 }
-function confirmBox(text,yes,fn){
-  $('mbox').innerHTML=`<h2>${esc(text)}</h2><div class="row"><button id="myes" class="hot">${esc(yes)}</button><button>Отмена</button></div>`;
+function choiceBox(text,btns){
+  $('mbox').innerHTML=`<h2>${esc(text)}</h2><div class="box">${btns.map((b,i)=>`<button data-i="${i}" class="${i?'':'hot'}">${esc(b[0])}</button>`).join('')}<button>Отмена</button></div>`;
   $('modal').classList.add('show');
-  $('mbox').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('modal').classList.remove('show');if(b.id==='myes')fn()};
+  $('mbox').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('modal').classList.remove('show');if(b.dataset.i)btns[+b.dataset.i][1]()};
 }
 async function copy(text,btn){
   const old=btn.textContent;
@@ -422,7 +588,7 @@ async function copy(text,btn){
   catch(e){
     const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();
     let ok=false;try{ok=document.execCommand('copy')}catch(_){}
-    t.remove();btn.textContent=ok?'Скопировано ✓':'Не вышло — перепишите код';
+    t.remove();btn.textContent=ok?'Скопировано ✓':'Не вышло — скопируйте из адресной строки';
   }
   setTimeout(()=>btn.textContent=old,1800);
 }
@@ -440,30 +606,35 @@ $('board').addEventListener('click',e=>{
 });
 $('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pickSide=b.dataset.s;
   document.querySelectorAll('#pick button').forEach(x=>x.classList.toggle('on',x===b))});
-$('create').onclick=()=>begin({role:'host',code:newCode(),side:pickSide},fresh());
-$('copyLink').onclick=e=>copy(location.origin+location.pathname+'#'+S.code.toUpperCase(),e.currentTarget);
-$('leave').onclick=()=>confirmBox('Выйти из сетевой игры?','Выйти',leave);
+$('create').onclick=()=>begin({role:'host',code:newCode()},fresh(pickSide));
+$('copyLink').onclick=e=>copy(location.origin+location.pathname+'#'+S.code,e.currentTarget);
+$('leave').onclick=()=>choiceBox('Выйти из сетевой игры?',[['Выйти',leave]]);
 $('flip').onclick=()=>{flipped=!flipped;render()};
+$('sound').onclick=()=>{sound=!sound;store.set('kc-snd',sound);render();tone(420,.07,'triangle',.25)};
 $('undo').onclick=()=>{
   if(!G.hist.length)return;
-  confirmBox('Отменить последний ход?','Отменить',()=>{
-    const hist=G.hist.slice(),fen=hist.pop();
-    commit({fen,hist,sans:G.sans.slice(0,-1),last:null,ver:(G.ver|0)+1});
-  });
+  choiceBox('Отменить последний ход?',[['Отменить',()=>{
+    const hist=G.hist.slice(),fen=hist.pop(),sc={...G.sc};
+    if(G.res)sc[G.res]=Math.max(0,sc[G.res]-1);
+    commit({...G,fen,hist,sans:G.sans.slice(0,-1),last:null,ver:(G.ver|0)+1,sc,res:null});
+  }]]);
 };
-$('new').onclick=()=>confirmBox('Начать новую партию?','Начать',()=>commit({...fresh(),ver:(G.ver|0)+1}));
+$('new').onclick=()=>{
+  const nv=hs=>()=>commit({...fresh(hs,G.sc),ver:(G.ver|0)+1});
+  choiceBox('Начать новую партию?',S?[['Поменяться цветами',nv(other(G.hs))],['Теми же цветами',nv(G.hs)]]:[['Начать',nv(G.hs)]]);
+};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('modal').classList.remove('show');sel=-1;render()}});
 
 /* ---------- boot ---------- */
 {
-  const saved=valid(store.get('kc-game'));if(saved)setGame(saved);
+  const saved=valid(store.get('kc-game'));if(saved)G=saved;
   const sess=store.get('kc-sess');
   const hashCode=cleanCode(location.hash.slice(1));
   if(hashCode&&!(sess&&sess.code===hashCode)){
-    begin({role:'guest',code:hashCode,side:'b'},fresh());
+    begin({role:'guest',code:hashCode},fresh());
   }else if(sess&&sess.code&&(sess.role==='host'||sess.role==='guest')){
-    begin({role:sess.role,code:cleanCode(sess.code),side:sess.side==='b'?'b':'w'});
-  }else{renderRoom();render()}
+    begin({role:sess.role,code:cleanCode(sess.code)});
+  }else{setGame(G);renderRoom()}
 }
 }
 </script>
