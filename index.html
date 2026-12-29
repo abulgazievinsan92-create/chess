@@ -276,7 +276,7 @@ let pos=parse(G.fen),moves=legal(pos);
 let sel=-1,flipped=false,shownSide=null;
 // S: {role:'host'|'guest', code}
 let S=null,peer=null,conn=null,retry=0,retryTimer=null,pickSide='w';
-const PFX='kidchess-v1-';
+const PFX='kidchess-v1-',PROTO=2;let peerOld=false;
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const other=c=>c==='w'?'b':'w';
 const cleanProf=p=>({name:String(p&&p.name||'').trim().slice(0,24),photo:(p&&typeof p.photo==='string'&&p.photo.startsWith('data:image/jpeg;base64,')&&p.photo.length<200000)?p.photo:''});
@@ -390,6 +390,7 @@ function render(){
     st=(pos.t==='w'?'Ход белых':'Ход чёрных')+(inCheck(pos)?' — шах!':'');
     sub=!S?'Игра на одном устройстве':myTurn()?'Ваш ход':'Ходит '+nameOfColor(pos.t);
   }
+  if(peerOld&&online())sub='У соперника старая версия страницы — пусть закроет вкладку и откроет ссылку заново. '+sub;
   $('status').innerHTML=`${esc(st)}<small>${esc(sub)}</small>`;
 
   $('scoreBox').classList.toggle('hide',!S);
@@ -429,7 +430,7 @@ const oppCardId=()=>myCardId()==='cardBot'?'cardTop':'cardBot';
 $('reacts').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!online())return;
   if(Date.now()-lastReact<700)return;lastReact=Date.now();
-  const i=+b.dataset.i;conn.send({t:'react',i});bubble(myCardId(),REACTS[i]);tone(990,.07,'sine',.12);
+  const i=+b.dataset.i;conn.send({t:'react',v:PROTO,i});bubble(myCardId(),REACTS[i]);tone(990,.07,'sine',.12);
 });
 
 /* ---------- profile ---------- */
@@ -455,13 +456,13 @@ function profileBox(){
     try{draft.photo=await shrink(f);avatar($('pav'),draft,'?')}catch(_){draft.photo=''}};
   $('pname').oninput=e=>{draft.name=e.target.value;if(!draft.photo)avatar($('pav'),draft,'?')};
   $('mbox').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.id==='psave'){me=cleanProf(draft);store.set('kc-me',me);if(online())conn.send({t:'prof',...me});$('modal').classList.remove('show');render()}
+    if(b.id==='psave'){me=cleanProf(draft);store.set('kc-me',me);if(online())conn.send({t:'prof',v:PROTO,...me});$('modal').classList.remove('show');render()}
     else if(b.id==='pcancel')$('modal').classList.remove('show')};
   setTimeout(()=>$('pname').focus(),50);
 }
 
 /* ---------- network ---------- */
-function send(){if(online())conn.send({t:'state',g:G})}
+function send(){if(online())conn.send({t:'state',v:PROTO,g:G})}
 function valid(d){
   if(!d||typeof d.fen!=='string'||!Array.isArray(d.hist)||!Array.isArray(d.sans))return null;
   try{const p=parse(d.fen);if(p.b.length!==64||kingSq(p.b,'w')<0||kingSq(p.b,'b')<0)return null}catch(e){return null}
@@ -471,23 +472,31 @@ function valid(d){
 }
 function attach(c){
   conn=c;
-  c.on('open',()=>{retry=0;net('<b>●</b> Соперник подключён');c.send({t:'prof',...me});if(S.role==='host')send();else c.send({t:'hi'});render()});
+  c.on('open',()=>{retry=0;net('<b>●</b> Соперник подключён');c.send({t:'prof',v:PROTO,...me});if(S.role==='host')send();else c.send({t:'hi',v:PROTO});render()});
   c.on('data',d=>{
     if(!d||typeof d!=='object')return;
     if(d.t==='busy'){net('В этой игре уже двое игроков.');return}
+    const old=!(d.v>=PROTO);
+    if(old!==peerOld){peerOld=old;render()}
+    if(d.v>PROTO)net('Вышла новая версия игры — обновите страницу');
     if(d.t==='hi'&&S.role==='host'){send();return}
     if(d.t==='prof'){opp=cleanProf(d);store.set('kc-opp',opp);render();return}
     if(d.t==='react'){const r=REACTS[d.i|0];if(r){bubble(oppCardId(),r);tone(990,.07,'sine',.12)}return}
     if(d.t==='state'){
-      const g=valid(d.g);if(!g||JSON.stringify(g)===JSON.stringify(G))return;
+      let g=valid(d.g);if(!g)return;
+      if(!d.g.sc){g.sc={...G.sc};g.hs=G.hs}   // opponent's page is old: keep our score and colours
+      const fixed=finish(g,G);
+      const repaired=fixed!==g;g=fixed;
+      if(JSON.stringify(g)===JSON.stringify(G))return;
       const moved=g.sans.length===G.sans.length+1&&g.hist[g.hist.length-1]===G.fen;
       const wasRes=G.res;
       setGame(g);
       if(moved)moveSound(g.sans[g.sans.length-1]);
       if(g.res&&!wasRes)celebrate();
+      if(repaired)send();
     }
   });
-  c.on('close',()=>{if(conn!==c)return;conn=null;render();
+  c.on('close',()=>{if(conn!==c)return;conn=null;peerOld=false;render();
     if(!S)return;
     if(S.role==='host')net('Соперник отключился — ждём, когда вернётся');
     else{net('Связь потеряна — переподключаюсь…');reconnect()}});
@@ -567,6 +576,17 @@ function play(m){
   else if(!nm.length||insufficient(n.b))next.res='d';
   if(next.res)next.sc[next.res]++;
   commit(next);moveSound(s);celebrate();
+}
+function finish(g,base){
+  // fill in result and score when a position is finished but the sender did not count it
+  if(g.res||g.sans.length<=base.sans.length)return g;
+  const p=parse(g.fen),lm=legal(p);
+  let res=null;
+  if(!lm.length&&inCheck(p))res=other(p.t)===g.hs?'h':'g';
+  else if(!lm.length||insufficient(p.b))res='d';
+  if(!res)return g;
+  const sc={...g.sc};sc[res]++;
+  return{...g,sc,res};
 }
 function promoAsk(list){
   const col=pos.t;
