@@ -472,7 +472,7 @@ function valid(d){
 }
 function attach(c){
   conn=c;
-  c.on('open',()=>{retry=0;net('<b>●</b> Соперник подключён');c.send({t:'prof',v:PROTO,...me});if(S.role==='host')send();else c.send({t:'hi',v:PROTO});render()});
+  c.on('open',()=>{retry=0;net('<b>●</b> Соперник подключён');c.send({t:'prof',v:PROTO,...me});if(S.role==='host')send();else{c.send({t:'hi',v:PROTO});send()}render()});
   c.on('data',d=>{
     if(!d||typeof d!=='object')return;
     if(d.t==='busy'){net('В этой игре уже двое игроков.');return}
@@ -480,11 +480,15 @@ function attach(c){
     if(old!==peerOld){peerOld=old;render()}
     if(d.v>PROTO)net('Вышла новая версия игры — обновите страницу');
     if(d.t==='hi'&&S.role==='host'){send();return}
+    if(d.t==='sync'){if((+d.ver|0)<G.ver)send();return}
     if(d.t==='prof'){opp=cleanProf(d);store.set('kc-opp',opp);render();return}
     if(d.t==='react'){const r=REACTS[d.i|0];if(r){bubble(oppCardId(),r);tone(990,.07,'sine',.12)}return}
     if(d.t==='state'){
       let g=valid(d.g);if(!g)return;
       if(!d.g.sc){g.sc={...G.sc};g.hs=G.hs}   // opponent's page is old: keep our score and colours
+      // keep whichever side has the newer game; on a tie the game creator's copy wins
+      if(g.ver<G.ver){send();return}
+      if(g.ver===G.ver&&S.role==='host'){if(JSON.stringify(g)!==JSON.stringify(G))send();return}
       const fixed=finish(g,G);
       const repaired=fixed!==g;g=fixed;
       if(JSON.stringify(g)===JSON.stringify(G))return;
@@ -586,7 +590,7 @@ function finish(g,base){
   else if(!lm.length||insufficient(p.b))res='d';
   if(!res)return g;
   const sc={...g.sc};sc[res]++;
-  return{...g,sc,res};
+  return{...g,sc,res,ver:g.ver+1};
 }
 function promoAsk(list){
   const col=pos.t;
@@ -645,6 +649,9 @@ $('new').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('modal').classList.remove('show');sel=-1;render()}});
 
+// check every few seconds that both screens show the same game
+setInterval(()=>{if(online())conn.send({t:'sync',v:PROTO,ver:G.ver})},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online())conn.send({t:'sync',v:PROTO,ver:G.ver})});
 /* ---------- boot ---------- */
 {
   const saved=valid(store.get('kc-game'));if(saved)G=saved;
